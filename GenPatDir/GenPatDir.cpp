@@ -62,11 +62,11 @@ bool include_hidden = false;
 struct FileInfo
 {
 public:
-	FileInfo(CONST CHAR *a_name, bool a_isdir, DWORD a_size, FILETIME a_time)
+	FileInfo(CONST CHAR *a_name, bool a_isdir, ULONGLONG a_size, FILETIME a_time)
 		: name(a_name), isdir(a_isdir), size(a_size), time(a_time) {}
     string   name;
     bool     isdir;
-    DWORD    size;
+    ULONGLONG size;
     FILETIME time;
     bool operator < (const FileInfo &info2) const { return _stricmp(name.c_str(), info2.name.c_str()) < 0; }
 };
@@ -148,7 +148,7 @@ void LoadDir(const string &dir, Filenames &names)
             continue;
         FileInfo info(	FindFileData.cFileName,
 						(FindFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0, 
-						FindFileData.nFileSizeLow,
+						(ULONGLONG(FindFileData.nFileSizeHigh) << 32) | FindFileData.nFileSizeLow,
 						FindFileData.ftLastWriteTime);
         names.insert(info);
     } while (FindNextFile(hFind, &FindFileData));
@@ -222,8 +222,19 @@ void Added(const string &path, const string &name, bool isdir, Changelist& chang
         changelist.push_back(ChangeInfo(path+name, ChangeInfo::ADDED));
 }
 
-void Modified(const string &pathname, DWORD size, Changelist& changelist)
+// The WPatch plugin (official distribution) can only apply patches to files
+// smaller than 2 GB: refuse larger compared files instead of producing a patch
+// that fails (and damages the file) at install time.
+#define WPATCH_MAX_FILE_SIZE 0x80000000ULL
+
+void Modified(const string &pathname, ULONGLONG size, Changelist& changelist)
 {
+	if (size >= WPATCH_MAX_FILE_SIZE)
+	{
+		printf("ERROR: %s is %llu bytes (larger of old/new version). The WPatch plugin supports files under 2 GB (%llu bytes) only.\n",
+			pathname.c_str(), size, WPATCH_MAX_FILE_SIZE);
+		exit(1);
+	}
 	DWORD exitCode;
 	string cmdline = GENPATEXE;
 	bool hugeFile = false;
@@ -233,7 +244,7 @@ void Modified(const string &pathname, DWORD size, Changelist& changelist)
 #endif
     if (hugeFile) cmdline += " /H";
 	if (modePrecise) cmdline += " /P";
-	cmdline += " \"" + dir1 + pathname + "\" \"" + dir2 + pathname + "\" "GENPATDIR".pat";
+	cmdline += " \"" + dir1 + pathname + "\" \"" + dir2 + pathname + "\" " GENPATDIR ".pat";
     exitCode = ExecWait(cmdline.c_str());
 	if ((exitCode > 0) && (exitCode < 12))
 	{
@@ -528,8 +539,8 @@ int _tmain(int argc, _TCHAR* argv[])
 				"Section 'ApplyPatch'\r\n"
 				"ClearErrors\r\n"
 				"SetOutPath '$PLUGINSDIR'\r\n"
-				"File "GENPATDIR".pat\r\n"
-				"StrCpy $2 '$PLUGINSDIR\\"GENPATDIR".pat'\r\n"
+				"File " GENPATDIR ".pat\r\n"
+				"StrCpy $2 '$PLUGINSDIR\\" GENPATDIR ".pat'\r\n"
 				"DetailPrint 'Checking before patch...'\r\n"
                 "\r\n");
         CheckPatched(changelist);

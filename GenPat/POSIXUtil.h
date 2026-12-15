@@ -41,6 +41,7 @@
 
     ALT_FILETIME getFileTime(const TCHAR* sFileName);
     uint32_t getFileSize(const TCHAR* sFileName);
+    uint64_t getFileSize64(const TCHAR* sFileName);
     tstring getTempFile();
   }
 

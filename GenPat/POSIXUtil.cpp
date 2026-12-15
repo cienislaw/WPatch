@@ -102,6 +102,21 @@ namespace POSIX {
     return static_cast<int>(f.tellg() - begin_pos);
   }
 
+  // Full 64-bit file size (seeks to the end, does not read the file).
+  uint64_t getFileSize64(const TCHAR* sFileName) {
+    std::ifstream f;
+    f.open(sFileName, std::ios_base::binary | std::ios_base::in);
+    if (!f.good() || f.eof() || !f.is_open()) {
+      throw _T("File could not be read (getFileSize)");
+    }
+    f.seekg(0, std::ios_base::end);
+    std::streamoff size = static_cast<std::streamoff>(f.tellg());
+    if (size < 0) {
+      throw _T("File size could not be determined (getFileSize)");
+    }
+    return static_cast<uint64_t>(size);
+  }
+
 #ifdef __WIN32__
   tstring getTempFile() {
     TCHAR buffer[MAX_PATH];
