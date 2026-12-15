@@ -233,7 +233,7 @@ void Modified(const string &pathname, DWORD size, Changelist& changelist)
 #endif
     if (hugeFile) cmdline += " /H";
 	if (modePrecise) cmdline += " /P";
-	cmdline += " \"" + dir1 + pathname + "\" \"" + dir2 + pathname + "\" "GENPATDIR".pat";
+	cmdline += " \"" + dir1 + pathname + "\" \"" + dir2 + pathname + "\" " GENPATDIR ".pat";
     exitCode = ExecWait(cmdline.c_str());
 	if ((exitCode > 0) && (exitCode < 12))
 	{
@@ -528,8 +528,8 @@ int _tmain(int argc, _TCHAR* argv[])
 				"Section 'ApplyPatch'\r\n"
 				"ClearErrors\r\n"
 				"SetOutPath '$PLUGINSDIR'\r\n"
-				"File "GENPATDIR".pat\r\n"
-				"StrCpy $2 '$PLUGINSDIR\\"GENPATDIR".pat'\r\n"
+				"File " GENPATDIR ".pat\r\n"
+				"StrCpy $2 '$PLUGINSDIR\\" GENPATDIR ".pat'\r\n"
 				"DetailPrint 'Checking before patch...'\r\n"
                 "\r\n");
         CheckPatched(changelist);
