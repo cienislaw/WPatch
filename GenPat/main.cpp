@@ -42,6 +42,22 @@
 
 #include <fstream>
 #include <sstream>
+#include <new>
+
+// The WPatch plugin (official distribution) can only apply patches to files
+// smaller than 2 GB: refuse larger source/target files up front instead of
+// producing a patch that fails (and damages the file) at install time.
+#define WPATCH_MAX_FILE_SIZE 0x80000000ULL
+
+static bool CheckFileSizeLimit(const tstring& fileName, uint64_t size)
+{
+	if (size < WPATCH_MAX_FILE_SIZE)
+		return true;
+	terr << _T("ERROR: ") << fileName.c_str() << _T(" is ") << size
+	     << _T(" bytes. The WPatch plugin supports files under 2 GB (")
+	     << WPATCH_MAX_FILE_SIZE << _T(" bytes) only.\n");
+	return false;
+}
 
 int _tmain( int argc, TCHAR * argv[] )
 {
@@ -173,16 +189,22 @@ int _tmain( int argc, TCHAR * argv[] )
 	TFileOffset sourceSize = 0;
 	try
 	{
-		sourceSize = POSIX::getFileSize(sourceFileName.c_str());
+		uint64_t size64 = POSIX::getFileSize64(sourceFileName.c_str());
+		if (!CheckFileSizeLimit(sourceFileName, size64))
+			return 2;
+		sourceSize = static_cast<TFileOffset>(size64);
 	}
-	catch(TCHAR* s)
+	catch(const TCHAR* s)
 	{
 		terr << _T("Source file size reading failed: ") << s << _T("\n");
 		return 2;
 	}
 	TFileOffset targetSize;
 	try {
-		targetSize = POSIX::getFileSize(targetFileName.c_str());
+		uint64_t size64 = POSIX::getFileSize64(targetFileName.c_str());
+		if (!CheckFileSizeLimit(targetFileName, size64))
+			return 2;
+		targetSize = static_cast<TFileOffset>(size64);
 	}
 	catch(const TCHAR* s)
 	{
@@ -301,6 +323,15 @@ int _tmain( int argc, TCHAR * argv[] )
 		catch(const TCHAR* s)
 		{
 			terr << _T("Error thrown: ") << s;
+			return 2;
+		}
+		catch(const std::bad_alloc&)
+		{
+#ifdef _WIN64
+			terr << _T("ERROR: out of memory: file too large\n");
+#else
+			terr << _T("ERROR: out of memory: file too large for this build, use the x64 WGenPat\n");
+#endif
 			return 2;
 		}
 		return modePrecise ? patchOffset : 0;
